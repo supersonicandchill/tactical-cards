@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light only">
+<title>Tactical Cards</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tactical">
+<meta name="theme-color" content="#F5F4EF">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+html{color-scheme:light only;background:#F5F4EF !important;height:100%}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0 auto;background:#F5F4EF !important;color:#1A1A2E;font:18px/1.45 -apple-system,system-ui,sans-serif;max-width:640px;height:100vh;height:100dvh;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 12px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 12px)}
+button,select{font:inherit;font-size:17px;min-height:48px;border:1px solid #2B3A52;border-radius:12px;background:#fff;color:#1A1A2E;padding:8px 10px;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button.on{background:#2B3A52;color:#fff}
+.row{display:flex;gap:8px;margin-bottom:8px}.row>*{flex:1;min-width:0}
+section{flex:1;min-height:0;display:flex;flex-direction:column}
+#sec{flex:2}
+#meta{font-size:14px;margin-bottom:6px}
+#card{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#fff;border:1px solid #cfccc0;border-top:5px solid #3D7A6F;border-radius:14px;padding:18px;margin-bottom:8px;white-space:pre-line;font-size:20px;cursor:pointer}
+#card small{display:block;color:#3D7A6F;font-size:14px;font-weight:600;margin-bottom:12px}
+#nav{margin:0}#nav button{min-height:60px;font-weight:600}
+#back{flex:.6}
+#got{background:#2B3A52;color:#fff}
+#sheetView{overflow-y:auto;display:block}
+.w{background:#fff;border:1px solid #cfccc0;border-radius:10px;margin-bottom:6px;width:100%;text-align:left;white-space:pre-line}
+.w b{color:#2B3A52;display:inline-block;width:1.6em}
+.scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#qRun{flex:1;min-height:0;display:flex;flex-direction:column}
+.nav{margin:8px 0 0}.nav button{min-height:60px;font-weight:600}
+#qNext,#qStart{background:#2B3A52;color:#fff}
+#qMeta{font-size:14px;margin-bottom:6px}
+.q{font-size:22px;font-weight:600;white-space:pre-line;color:#2B3A52;margin:4px 0 12px}
+.item{display:block;width:100%;text-align:left;margin-bottom:6px}
+.item.hit{background:#3D7A6F;border-color:#3D7A6F;color:#fff}
+[hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="row"><button id="tCards" class="on">Cards</button><button id="tSheet">Worksheet</button><button id="tQuiz">Quiz me</button></div>
+<section id="cardsView">
+  <div class="row"><select id="sec" aria-label="Section"></select><button id="more">Options</button></div>
+  <div id="opts" hidden>
+    <div class="row"><button id="shuf">Shuffle</button><button id="missed">Unlearned only</button></div>
+    <div class="row"><button id="reset">Reset progress</button><button id="priv"></button><input id="file" type="file" accept=".json,application/json" hidden></div>
+  </div>
+  <div id="meta"></div>
+  <div id="card" role="button" tabindex="0"></div>
+  <div class="row" id="nav"><button id="back">Back</button><button id="again">Again</button><button id="got">Got it</button></div>
+</section>
+<section id="sheetView" hidden>
+  <p>Write the 14 letters and each checklist from memory, then tap a row to check it. Target: 90 seconds.</p>
+  <div class="row"><button id="timer">Start timer</button><button id="hide">Hide all</button></div>
+  <div id="rows"></div>
+</section>
+<section id="quizView" hidden>
+  <div id="qSetup" class="scroll">
+    <p><b>For whoever is quizzing:</b> read the question out loud. Tap each line as he says it. Close wording counts. If he stalls, give him the first letter of a missing line. Then tap Next.</p>
+    <div class="row"><select id="qSec" aria-label="Quiz section"></select></div>
+    <div class="row"><button id="qOrder">In order</button></div>
+    <div class="row"><button id="qStart">Start</button></div>
+    <div class="row"><button id="qResume" hidden>Resume last quiz</button></div>
+  </div>
+  <div id="qRun" hidden>
+    <div id="qMeta"></div>
+    <div id="qBody" class="scroll"></div>
+    <div class="row nav"><button id="qBack">Back</button><button id="qEnd">End</button><button id="qNext">Next</button></div>
+  </div>
+</section>
+<script src="cards.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = "tacticalCards.learned";
+let learned = new Set();
+try { learned = new Set(JSON.parse(localStorage.getItem(KEY)) || []); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...learned])); } catch (e) {} };
+let deck = [], i = 0, flipped = false, onlyMissed = false;
+
+// Private cards are read from a file on this device and kept in this browser only. Never uploaded.
+const PKEY = "tacticalCards.private";
+const PUBLIC = CARDS.length;
+const valid = a => Array.isArray(a) && a.length && a.every(x => x && ["id","s","q","a","p"].every(k => typeof x[k] === "string"));
+function loadPrivate() {
+  CARDS.length = PUBLIC;
+  try { const a = JSON.parse(localStorage.getItem(PKEY)); if (valid(a)) CARDS.push(...a); } catch (e) {}
+  $("sec").textContent = "";
+  ["All sections", ...new Set(CARDS.map(x => x.s))].forEach(s => $("sec").add(new Option(s, s)));
+  $("priv").textContent = CARDS.length > PUBLIC ? "Remove private cards" : "Load private cards";
+}
+$("priv").onclick = () => {
+  if (CARDS.length === PUBLIC) { $("file").click(); return; }
+  if (confirm("Remove private cards from this browser?")) { localStorage.removeItem(PKEY); loadPrivate(); build(); }
+};
+$("file").onchange = async () => {
+  const f = $("file").files[0]; if (!f) return;
+  try {
+    const a = JSON.parse(await f.text());
+    if (!valid(a)) throw new Error("bad format");
+    localStorage.setItem(PKEY, JSON.stringify(a));
+    loadPrivate(); build();
+  } catch (e) { alert("Could not load that file: " + e.message); }
+  $("file").value = "";
+};
+
+function build() {
+  const s = $("sec").value;
+  deck = CARDS.filter(x => (s === "All sections" || x.s === s) && !(onlyMissed && learned.has(x.id)));
+  i = 0; flipped = false; show();
+}
+function show() {
+  const x = deck[i];
+  const total = CARDS.filter(k => learned.has(k.id)).length;
+  $("meta").textContent = (x ? `Card ${i + 1} of ${deck.length}` : "No cards left") + ` | Learned ${total}/${CARDS.length}`;
+  $("card").textContent = "";
+  if (!x) { $("card").textContent = "All learned here. Turn off Unlearned only or pick another section."; return; }
+  const head = document.createElement("small");
+  head.textContent = `${x.s} | ${flipped ? "ANSWER | " + x.p : "QUESTION | tap to flip"}`;
+  $("card").append(head, flipped ? x.a : x.q);
+  $("card").scrollTop = 0;
+}
+function mark(ok) {
+  const x = deck[i]; if (!x) return;
+  ok ? learned.add(x.id) : learned.delete(x.id);
+  save(); flipped = false;
+  if (ok && onlyMissed) deck.splice(i, 1); else i++;
+  if (i >= deck.length) i = 0;
+  show();
+}
+const step = n => { if (!deck.length) return; i = (i + n + deck.length) % deck.length; flipped = false; show(); };
+// Swiping only moves between cards, never marks one, so a stray thumb can't change progress.
+let x0 = 0, y0 = 0, swiped = false;
+$("card").addEventListener("touchstart", e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; swiped = false; }, { passive: true });
+$("card").addEventListener("touchend", e => {
+  const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) { swiped = true; step(dx < 0 ? 1 : -1); }
+});
+$("card").onclick = () => { if (swiped) { swiped = false; return; } flipped = !flipped; show(); };
+$("back").onclick = () => step(-1);
+$("more").onclick = () => { $("opts").hidden = !$("opts").hidden; $("more").classList.toggle("on", !$("opts").hidden); };
+$("got").onclick = () => mark(true);
+$("again").onclick = () => mark(false);
+$("sec").onchange = build;
+$("shuf").onclick = () => {
+  for (let a = deck.length - 1; a > 0; a--) { const b = Math.floor(Math.random() * (a + 1)); [deck[a], deck[b]] = [deck[b], deck[a]]; }
+  i = 0; flipped = false; show();
+};
+$("missed").onclick = () => { onlyMissed = !onlyMissed; $("missed").classList.toggle("on", onlyMissed); build(); };
+$("reset").onclick = () => { if (confirm("Clear all learned marks?")) { learned.clear(); save(); build(); } };
+
+const SHEET = [
+["S","Size-up","FPODP, 7 sides, construction, 360, RP, VP, IOCAN"],
+["A","Apparatus","3 sides, hot zone"],
+["W","Water supply","Who, where, what, FDC"],
+["C","Command","Name, ICP (and taking or passing)"],
+["S","Strategy","O / C / D, confirm VP"],
+["S","Safety","RIC, 2-out, PAR, utilities"],
+["R","Rescue","1st, 2nd, all clear, medical treat and transport"],
+["E","Exposures","Interior, exterior"],
+["C","Confinement","Location of lines, flow path"],
+["E","Extinguishment","Size, number of lines, flow required"],
+["O","Overhaul","Who, where"],
+["V","Ventilation","Purpose, type, coordination"],
+["S","Salvage","Who, where, RP"],
+["S","Support","Law, safety, board up, hazmat, invest, Red Cross, rehab, PIO, utility, air"]];
+function sheet() {
+  $("rows").textContent = "";
+  SHEET.forEach(([l, name, items]) => {
+    const b = document.createElement("button"); b.className = "w";
+    const set = open => { b.innerHTML = `<b>${l}</b>` + (open ? `${name}: ${items}` : ""); b.dataset.open = open ? "1" : ""; };
+    set(false); b.onclick = () => set(!b.dataset.open); $("rows").append(b);
+  });
+}
+let tick = null;
+function stop() { clearInterval(tick); tick = null; }
+$("timer").onclick = () => {
+  if (tick) { stop(); return; }
+  const t0 = Date.now(); $("timer").textContent = "0s (tap to stop)";
+  tick = setInterval(() => { $("timer").textContent = Math.floor((Date.now() - t0) / 1000) + "s (tap to stop)"; }, 250);
+};
+$("hide").onclick = () => { stop(); $("timer").textContent = "Start timer"; sheet(); };
+// Quiz tab: kept apart from card progress, and saved so a locked phone or reload doesn't lose the spot.
+const QKEY = "tacticalCards.quiz";
+let quiz = null, qShuffle = false;
+try { quiz = JSON.parse(localStorage.getItem(QKEY)); } catch (e) {}
+const qSave = () => { try { localStorage.setItem(QKEY, JSON.stringify(quiz)); } catch (e) {} };
+const byId = id => CARDS.find(x => x.id === id);
+const lines = x => x.a.split("\n");
+const missing = id => lines(byId(id)).filter((_, n) => !(quiz.hits[id] || []).includes(n));
+const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+function qSetup() {
+  const keep = $("qSec").value || "Worksheet";
+  $("qSec").textContent = "";
+  ["All sections", ...new Set(CARDS.map(x => x.s))].forEach(s => $("qSec").add(new Option(s, s)));
+  $("qSec").value = keep; if (!$("qSec").value) $("qSec").value = "Worksheet";
+  if (quiz) quiz.ids = quiz.ids.filter(byId);
+  $("qResume").hidden = !(quiz && quiz.i < quiz.ids.length);
+  $("qSetup").hidden = false; $("qRun").hidden = true;
+}
+function qStart(ids) {
+  if (qShuffle) for (let a = ids.length - 1; a > 0; a--) { const b = Math.floor(Math.random() * (a + 1)); [ids[a], ids[b]] = [ids[b], ids[a]]; }
+  quiz = { ids, i: 0, hits: {} }; qSave(); qShow();
+}
+function qShow() {
+  $("qSetup").hidden = true; $("qRun").hidden = false;
+  const body = $("qBody"), id = quiz.ids[quiz.i], done = !id;
+  body.textContent = ""; body.scrollTop = 0;
+  $("qNext").hidden = done;
+  $("qBack").disabled = quiz.i === 0;
+  if (done) {
+    const missed = quiz.ids.filter(k => missing(k).length);
+    $("qMeta").textContent = "Finished";
+    body.append(el("div", "q", `${quiz.ids.length - missed.length} of ${quiz.ids.length} complete`));
+    if (missed.length) {
+      const again = el("button", "item", `Quiz the ${missed.length} missed again`);
+      again.onclick = () => qStart(missed.slice()); body.append(again);
+      missed.forEach(k => body.append(el("p", "", byId(k).q.split("\n")[0] + " | missed: " + missing(k).join(", "))));
+    }
+    return;
+  }
+  const x = byId(id), hits = new Set(quiz.hits[id] || []);
+  $("qMeta").textContent = `Question ${quiz.i + 1} of ${quiz.ids.length} | ${x.s}`;
+  body.append(el("small", "", "Read this out loud:"), el("div", "q", x.q), el("small", "", "Tap what he says:"));
+  lines(x).forEach((t, n) => {
+    const b = el("button", "item" + (hits.has(n) ? " hit" : ""), t);
+    b.onclick = () => { hits.has(n) ? hits.delete(n) : hits.add(n); b.classList.toggle("hit"); quiz.hits[id] = [...hits]; qSave(); };
+    body.append(b);
+  });
+}
+$("qOrder").onclick = () => { qShuffle = !qShuffle; $("qOrder").textContent = qShuffle ? "Shuffled" : "In order"; };
+$("qStart").onclick = () => qStart(CARDS.filter(x => $("qSec").value === "All sections" || x.s === $("qSec").value).map(x => x.id));
+$("qResume").onclick = qShow;
+$("qNext").onclick = () => { quiz.i++; qSave(); qShow(); };
+$("qBack").onclick = () => { if (quiz.i > 0) { quiz.i--; qSave(); qShow(); } };
+$("qEnd").onclick = qSetup;
+function tab(name) {
+  [["cardsView", "tCards"], ["sheetView", "tSheet"], ["quizView", "tQuiz"]].forEach(([v, t]) => {
+    const on = t === name; $(v).hidden = !on; $(t).classList.toggle("on", on);
+  });
+  if (name === "tQuiz") qSetup();
+}
+["tCards", "tSheet", "tQuiz"].forEach(t => $(t).onclick = () => tab(t));
+sheet(); loadPrivate(); build();
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
