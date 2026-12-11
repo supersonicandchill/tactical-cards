@@ -29,10 +29,12 @@ section{flex:1;min-height:0;display:flex;flex-direction:column}
 .w{background:#fff;border:1px solid #cfccc0;border-radius:10px;margin-bottom:6px;width:100%;text-align:left;white-space:pre-line}
 .w b{color:#2B3A52;display:inline-block;width:1.6em}
 .scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
-#qRun{flex:1;min-height:0;display:flex;flex-direction:column}
+#qRun,#gRun{flex:1;min-height:0;display:flex;flex-direction:column}
 .nav{margin:8px 0 0}.nav button{min-height:60px;font-weight:600}
-#qNext,#qStart{background:#2B3A52;color:#fff}
+#qNext,#qStart,#gTotal{background:#2B3A52;color:#fff}
 #qMeta{font-size:14px;margin-bottom:6px}
+h3{color:#2B3A52;font-size:18px;margin:16px 0 8px}
+.item span{display:block;font-size:14px;opacity:.85}
 .q{font-size:22px;font-weight:600;white-space:pre-line;color:#2B3A52;margin:4px 0 12px}
 .item{display:block;width:100%;text-align:left;margin-bottom:6px}
 .item.hit{background:#3D7A6F;border-color:#3D7A6F;color:#fff}
@@ -62,12 +64,18 @@ section{flex:1;min-height:0;display:flex;flex-direction:column}
     <div class="row"><select id="qSec" aria-label="Quiz section"></select></div>
     <div class="row"><button id="qOrder">In order</button></div>
     <div class="row"><button id="qStart">Start</button></div>
+    <div class="row"><button id="gOpen">Grade a full run (score sheet)</button></div>
     <div class="row"><button id="qResume" hidden>Resume last quiz</button></div>
   </div>
   <div id="qRun" hidden>
     <div id="qMeta"></div>
     <div id="qBody" class="scroll"></div>
     <div class="row nav"><button id="qBack">Back</button><button id="qEnd">End</button><button id="qNext">Next</button></div>
+  </div>
+<div id="gRun" hidden>
+    <div class="row"><button id="gClock">Start 8:00 clock</button></div>
+    <div id="gBody" class="scroll"></div>
+    <div class="row nav"><button id="gExit">Close</button><button id="gNew">New run</button><button id="gTotal">Score 0</button></div>
   </div>
 </section>
 <script src="cards.js"></script>
@@ -197,7 +205,7 @@ function qSetup() {
   $("qSec").value = keep; if (!$("qSec").value) $("qSec").value = "Worksheet";
   if (quiz) quiz.ids = quiz.ids.filter(byId);
   $("qResume").hidden = !(quiz && quiz.i < quiz.ids.length);
-  $("qSetup").hidden = false; $("qRun").hidden = true;
+  $("qSetup").hidden = false; $("qRun").hidden = true; $("gRun").hidden = true;
 }
 function qStart(ids) {
   if (qShuffle) for (let a = ids.length - 1; a > 0; a--) { const b = Math.floor(Math.random() * (a + 1)); [ids[a], ids[b]] = [ids[b], ids[a]]; }
@@ -235,6 +243,59 @@ $("qResume").onclick = qShow;
 $("qNext").onclick = () => { quiz.i++; qSave(); qShow(); };
 $("qBack").onclick = () => { if (quiz.i > 0) { quiz.i--; qSave(); qShow(); } };
 $("qEnd").onclick = qSetup;
+// Grade a full run: she ticks score sheet boxes while he talks. Saved on this phone.
+const GKEY = "tacticalCards.grade";
+// Scenes 2 and 3 are made up by Claude for practice; they are not from the book.
+const SCENES = [
+  "House fire at 5150 Wacky Way. You are the officer of Engine 1. Engine 2, Engine 3, Truck 5 and Battalion 2 are coming. One-story house, garage on fire at the front left corner.",
+  "Two-story house, smoke from upstairs windows, a neighbor says a child may be inside.",
+  "One-story house, heavy smoke from the basement windows, car in the driveway, nobody outside."];
+let grade = { hits: [], t0: 0, scene: 0 };
+try { const g = JSON.parse(localStorage.getItem(GKEY)); if (g && Array.isArray(g.hits)) grade = g; } catch (e) {}
+const gSave = () => { try { localStorage.setItem(GKEY, JSON.stringify(grade)); } catch (e) {} };
+const points = (n) => SCORE[n][2].filter((_, k) => grade.hits.includes(n + "-" + k)).length * SCORE[n][1];
+const total = () => SCORE.reduce((sum, _, n) => sum + points(n), 0);
+let gTick = null;
+function gClock() {
+  clearInterval(gTick); gTick = null;
+  if (!grade.t0) { $("gClock").textContent = "Start 8:00 clock"; return; }
+  const draw = () => {
+    const left = 480 - Math.floor((Date.now() - grade.t0) / 1000);
+    $("gClock").textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left` : "TIME: hand off to the chief (1 minute)";
+  };
+  draw(); gTick = setInterval(draw, 500);
+}
+function gShow() {
+  $("qSetup").hidden = true; $("qRun").hidden = true; $("gRun").hidden = false;
+  const body = $("gBody"); body.textContent = "";
+  body.append(el("p", "", "Read this to him, then start the clock:"), el("div", "q", SCENES[grade.scene]),
+    el("p", "", "Tap a box when you hear it, in any order. He does not need the exact words. After the handoff, ask him questions for 5 minutes."));
+  SCORE.forEach(([name, pts, boxes], n) => {
+    const head = el("h3", "", ""); const label = () => { head.textContent = `${name}: ${points(n)}/20`; };
+    label(); body.append(head);
+    boxes.forEach(([plain, listen], k) => {
+      const key = n + "-" + k, b = el("button", "item" + (grade.hits.includes(key) ? " hit" : ""), plain);
+      if (listen) b.append(el("span", "", "Listen for: " + listen));
+      b.onclick = () => {
+        grade.hits = grade.hits.includes(key) ? grade.hits.filter(x => x !== key) : [...grade.hits, key];
+        b.classList.toggle("hit"); label(); $("gTotal").textContent = "Score " + total(); gSave();
+      };
+      body.append(b);
+    });
+  });
+  $("gTotal").textContent = "Score " + total(); gClock();
+}
+$("gOpen").onclick = () => { gShow(); $("gBody").scrollTop = 0; };
+$("gClock").onclick = () => { if (!grade.t0) { grade.t0 = Date.now(); gSave(); gClock(); } };
+$("gExit").onclick = qSetup;
+$("gNew").onclick = () => {
+  if (!confirm("Clear this score and start the next scene?")) return;
+  grade = { hits: [], t0: 0, scene: (grade.scene + 1) % SCENES.length }; gSave(); gShow(); $("gBody").scrollTop = 0;
+};
+$("gTotal").onclick = () => {
+  const missed = SCORE.flatMap(([, , boxes], n) => boxes.filter((_, k) => !grade.hits.includes(n + "-" + k)).map(b => b[0]));
+  alert(`Score: ${total()} of 100\nMissed ${missed.length}:\n` + missed.join("\n"));
+};
 function tab(name) {
   [["cardsView", "tCards"], ["sheetView", "tSheet"], ["quizView", "tQuiz"]].forEach(([v, t]) => {
     const on = t === name; $(v).hidden = !on; $(t).classList.toggle("on", on);

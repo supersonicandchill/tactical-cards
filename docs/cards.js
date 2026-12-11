@@ -108,3 +108,60 @@ c("hz-14","Hazmat","HAZMAT: S (Support)\nRow 14 of 14\nWhat do you verbalize?","
 c("mci-x1","MCI","Active shooter at a high school, you are first engine. Run FPODP.","F: active shooter, multiple shot\nP: shooter location unknown, up to 25 patients\nO: engine and ambulance, law on scene\nD: combination\nP: locate shooter with law, declare trauma MCI, call 5 engines, 10 ambulances, air; crew starts triage; call trauma center or DCF; set up treatment and transport","p.201");
 c("hz-x1","Hazmat","Vapor leak on the C side of an industrial building, you are first engine. Run FPODP.","F: vapor/gas leak, C side\nP: hazmat leak, possibly occupied\nO: first engine, level 1 response\nD: combination\nP: engineer isolates and denies C side; you and firefighter enter A side to evacuate; declare level 2; call hazmat team","p.207");
 c("fp-x1","Size-up","In the P of FPODP, what do candidates forget?","To say where their own crew is and what it is doing.","p.202, 208");
+
+// Assessor score sheet (pp.259-260). Plain-English wording is Claude's rewording of the book's boxes.
+// [name, points per box, [[plain words, what to listen for]]]
+const SCORE = [
+["Strategy and tactics",2,[
+["Gives a first radio report when he arrives","what he sees and what he's doing"],
+["Says if crews attack inside, outside, or both","offensive, defensive, combination"],
+["Lists the jobs that need done","put the fire out, search, let smoke out"],
+["Calls for more help early","second alarm, more engines, utilities"],
+["Puts people first, then property",""],
+["Picks a hose size and gets water","hose size, hydrant"],
+["Puts hose between the fire and people or unburned rooms",""],
+["Covers all the safety pieces","backup team, headcounts, shut off utilities"],
+["Lets heat and smoke out early","ventilation"],
+["Gets \"all clear\" on both searches","primary and secondary"]]],
+["Running the scene",2,[
+["Gives the fire a name","\"Wacky Way Command\""],
+["Says where he is running it from","command post"],
+["Splits crews into teams by area or job","division, group"],
+["Keeps each boss to a few people to track","span of control"],
+["Asks for more officers to help him run it","command staff"],
+["Gives each team leader a goal",""],
+["Asks for another radio channel if needed","tactical channel"],
+["Says how everyone will talk to each other","communication plan"],
+["Sets up a team structure that fits the size of the fire",""],
+["Tells crews which team leader to report to",""]]],
+["Safety",2,[
+["Parks trucks where they are safe and useful","apparatus placement, staging"],
+["Keeps track of who is where","accountability"],
+["Names a person to watch for safety","safety officer"],
+["Has a crew ready to rescue firefighters","RIT or RIC"],
+["Takes roll call at regular times","PAR"],
+["Says he will pull crews out if it gets too bad","go defensive"],
+["Plans rest and water for crews","rehab"],
+["Calls an ambulance before anyone needs it","medic"],
+["Names special dangers","power lines down, collapse"],
+["Makes sure everyone wears their protective gear","PPE"]]],
+["Problem solving",2,[
+["Finds the real problem, not just the signs","smoke is a sign; where is the fire?"],
+["Looks at all seven sides","4 walls, roof, basement, inside"],
+["Has a backup plan",""],
+["Makes a plan that fixes the real problem",""],
+["Tells everyone the plan",""],
+["Catches trouble early and acts fast",""],
+["Checks that the plan is working","monitoring"],
+["Changes the plan when needed","adjust"],
+["Thinks ahead to the next step",""],
+["Says he will review the fire afterward","post-incident analysis"]]],
+["How he sounds (judge at the end)",4,[
+["Stayed calm","steady voice, not rushed"],
+["Sounded sure of himself","not wavering"],
+["Would make a crew want to move",""],
+["Sounded comfortable being in charge",""],
+["Kept control of who was doing what",""]]]];
+SCORE.forEach(([name, pts, boxes], n) => c("sc-" + (n + 1), "Score Sheet",
+  "Score sheet: " + name.split(" (")[0] + "\nName all " + boxes.length + " boxes (" + pts + " points each).",
+  boxes.map(b => b[0]).join("\n"), "pp.259-260"));
