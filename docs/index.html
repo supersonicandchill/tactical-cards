@@ -247,9 +247,9 @@ $("qEnd").onclick = qSetup;
 const GKEY = "tacticalCards.grade";
 // Scenes 2 and 3 are made up by Claude for practice; they are not from the book.
 const SCENES = [
-  "House fire at 5150 Wacky Way. You are the officer of Engine 1. Engine 2, Engine 3, Truck 5 and Battalion 2 are coming. One-story house, garage on fire at the front left corner.",
-  "Two-story house, smoke from upstairs windows, a neighbor says a child may be inside.",
-  "One-story house, heavy smoke from the basement windows, car in the driveway, nobody outside."];
+  "House fire at 5150 Wacky Way. You are the officer of Engine 1, first to arrive. Engine 2, Engine 3, Truck 5 and Battalion 2 are coming behind you. One-story house, garage on fire at the front left corner.",
+  "You are the first-in officer. Two-story house, smoke from upstairs windows, a neighbor says a child may be inside.",
+  "You are the first-in officer. One-story house, heavy smoke from the basement windows, car in the driveway, nobody outside."];
 let grade = { hits: [], t0: 0, scene: 0 };
 try { const g = JSON.parse(localStorage.getItem(GKEY)); if (g && Array.isArray(g.hits)) grade = g; } catch (e) {}
 const gSave = () => { try { localStorage.setItem(GKEY, JSON.stringify(grade)); } catch (e) {} };
@@ -269,7 +269,7 @@ function gShow() {
   $("qSetup").hidden = true; $("qRun").hidden = true; $("gRun").hidden = false;
   const body = $("gBody"); body.textContent = "";
   body.append(el("p", "", "Read this to him, then start the clock:"), el("div", "q", SCENES[grade.scene]),
-    el("p", "", "Tap a box when you hear it, in any order. He does not need the exact words. After the handoff, ask him questions for 5 minutes."));
+    el("p", "", "Tap a box when you hear it, in any order. He does not need the exact words. At 8:00 he gives the chief a short handoff report, then ask him questions for 5 minutes. Score him as the first-in company officer, not a chief running a big incident."));
   SCORE.forEach(([name, pts, boxes], n) => {
     const head = el("h3", "", ""); const label = () => { head.textContent = `${name}: ${points(n)}/20`; };
     label(); body.append(head);
